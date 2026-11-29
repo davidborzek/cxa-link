@@ -6,12 +6,15 @@
 #   PORT=9696
 #   ADDRESS=16
 #   MODEL=cxa61
+#   CXA_LINK_TOKEN=...    API token (optional)
 DEVICE=""
 PIN=""
 PORT=9696
 ADDRESS=16
 MODEL=cxa61
 [ -f /data/cxa-link.env ] && . /data/cxa-link.env
+# the daemon reads the token from its environment
+[ -n "$CXA_LINK_TOKEN" ] && export CXA_LINK_TOKEN
 
 BIN=/usr/bin/cxa-link
 PIDFILE=/var/run/cxa-link.pid

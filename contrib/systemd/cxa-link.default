@@ -16,3 +16,8 @@ MODEL=cxa61
 
 # HTTP port for Home Assistant and other clients
 PORT=9696
+
+# API token (optional): when set, every request needs
+# "Authorization: Bearer <token>". Enter the same token in Home Assistant.
+# Generate one with: openssl rand -hex 32
+#CXA_LINK_TOKEN=

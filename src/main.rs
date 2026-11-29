@@ -9,8 +9,9 @@ mod serial;
 mod state;
 
 use axum::Router;
-use axum::extract::State;
-use axum::http::{HeaderValue, Uri, header};
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, StatusCode, Uri, header};
+use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
@@ -265,9 +266,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn serve(amp: Amp, port: u16) -> Result<(), Box<dyn std::error::Error>> {
     let hub = amp.hub.clone();
     let amp = Arc::new(Mutex::new(amp));
+    // from the environment, not a flag: flags show up in `ps`
+    let token = std::env::var(TOKEN_ENV).ok().filter(|t| !t.is_empty());
     let app = AppState {
         hub: hub.clone(),
         commands: Arc::new(AmpCommands(amp.clone())),
+        token,
     };
 
     tokio::runtime::Builder::new_multi_thread()
@@ -290,7 +294,14 @@ fn serve(amp: Amp, port: u16) -> Result<(), Box<dyn std::error::Error>> {
                 }
             });
 
-            println!("cxa-link serving on port {port}");
+            println!(
+                "cxa-link serving on port {port} ({})",
+                if app.token.is_some() {
+                    "token required"
+                } else {
+                    "no token"
+                }
+            );
             let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
             axum::serve(listener, router(app)).await?;
             Ok::<(), std::io::Error>(())
@@ -305,6 +316,47 @@ fn serve(amp: Amp, port: u16) -> Result<(), Box<dyn std::error::Error>> {
 struct AppState {
     hub: Arc<Hub>,
     commands: Arc<dyn CommandExecutor>,
+    /// when set, every request needs `Authorization: Bearer <token>`
+    token: Option<String>,
+}
+
+/// environment variable holding the API token
+const TOKEN_ENV: &str = "CXA_LINK_TOKEN";
+
+/// rejects requests without the right bearer token before any handler
+/// runs, so an unauthorised /events never starts streaming
+async fn require_token(State(app): State<AppState>, request: Request, next: Next) -> Response {
+    let Some(token) = app.token.as_deref() else {
+        return next.run(request).await;
+    };
+    let given = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "));
+    match given {
+        Some(given) if token_matches(token, given) => next.run(request).await,
+        _ => {
+            serial::log("http 401: missing or wrong token");
+            (
+                StatusCode::UNAUTHORIZED,
+                [(header::WWW_AUTHENTICATE, "Bearer")],
+                "unauthorized",
+            )
+                .into_response()
+        }
+    }
+}
+
+/// constant-time comparison: the time taken does not reveal how much of
+/// the token was right
+fn token_matches(expected: &str, given: &str) -> bool {
+    let (expected, given) = (expected.as_bytes(), given.as_bytes());
+    let mut diff = expected.len() ^ given.len();
+    for (i, &byte) in expected.iter().enumerate() {
+        diff |= usize::from(byte ^ given.get(i).copied().unwrap_or(!byte));
+    }
+    diff == 0
 }
 
 /// amp side of the cmd handler, called on blocking threads
@@ -334,6 +386,7 @@ fn router(app: AppState) -> Router {
         .route("/state", any(state_handler))
         .route("/events", any(events_handler))
         .fallback(cmd_handler)
+        .layer(middleware::from_fn_with_state(app.clone(), require_token))
         .with_state(app)
 }
 
@@ -438,14 +491,65 @@ mod tests {
         AppState {
             hub: Arc::new(Hub::new(SOURCES, "cxa61")),
             commands: Arc::new(FakeCommands),
+            token: None,
         }
     }
 
     async fn get(app: &AppState, uri: &str) -> Response {
+        get_with(app, uri, None).await
+    }
+
+    async fn get_with(app: &AppState, uri: &str, authorization: Option<&str>) -> Response {
+        let mut request = Request::builder().uri(uri);
+        if let Some(value) = authorization {
+            request = request.header(header::AUTHORIZATION, value);
+        }
         router(app.clone())
-            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+            .oneshot(request.body(Body::empty()).unwrap())
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn token_guards_every_path() {
+        let app = AppState {
+            token: Some("s3cret".into()),
+            ..test_app()
+        };
+        for path in ["/state", "/events", "/?cmd=known", "/anything"] {
+            for authorization in [
+                None,
+                Some("Bearer wrong"),
+                Some("s3cret"),
+                Some("Basic s3cret"),
+            ] {
+                let response = get_with(&app, path, authorization).await;
+                assert_eq!(response.status(), 401, "{path} {authorization:?}");
+                assert_eq!(response.headers()["www-authenticate"], "Bearer");
+            }
+        }
+        for path in ["/state", "/?cmd=known"] {
+            let response = get_with(&app, path, Some("Bearer s3cret")).await;
+            assert_eq!(response.status(), 200, "{path}");
+        }
+        let response = get_with(&app, "/events", Some("Bearer s3cret")).await;
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["content-type"], "text/event-stream");
+    }
+
+    #[tokio::test]
+    async fn no_token_means_open() {
+        let response = get(&test_app(), "/state").await;
+        assert_eq!(response.status(), 200);
+    }
+
+    #[test]
+    fn token_compare_is_exact() {
+        assert!(token_matches("abc", "abc"));
+        assert!(!token_matches("abc", "abd"));
+        assert!(!token_matches("abc", "ab"));
+        assert!(!token_matches("abc", "abcd"));
+        assert!(!token_matches("abc", ""));
     }
 
     async fn body_text(body: Body) -> String {

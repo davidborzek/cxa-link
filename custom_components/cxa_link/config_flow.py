@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_API_TOKEN, CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .client import auth_headers
 from .const import (
     CONF_HIDDEN_SOURCES,
     CONF_SOURCE_NAMES,
@@ -30,21 +32,42 @@ STEP_SCHEMA = vol.Schema(
         vol.Required(CONF_HOST): str,
         vol.Optional(CONF_PORT, default=DEFAULT_PORT): int,
         vol.Optional("volume_repeat", default=DEFAULT_VOLUME_REPEAT): int,
+        vol.Optional(CONF_API_TOKEN): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+        ),
     }
 )
 
+REAUTH_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_API_TOKEN): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+        )
+    }
+)
 
-async def _probe(hass: HomeAssistant, host: str, port: int) -> dict[str, Any] | None:
-    """Fetch /state to validate the connection; returns it or None."""
+CANNOT_CONNECT = "cannot_connect"
+INVALID_AUTH = "invalid_auth"
+
+
+async def _probe(
+    hass: HomeAssistant, host: str, port: int, token: str | None
+) -> str | None:
+    """Fetch /state; None when it works, else the error key for the form."""
     session = async_get_clientsession(hass)
     try:
         async with asyncio.timeout(TIMEOUT):
-            resp = await session.get(f"http://{host}:{port}/state")
+            resp = await session.get(
+                f"http://{host}:{port}/state", headers=auth_headers(token)
+            )
+            if resp.status == 401:
+                return INVALID_AUTH
             if resp.status != 200:
-                return None
-            return await resp.json(content_type=None)
+                return CANNOT_CONNECT
+            await resp.json(content_type=None)
+            return None
     except Exception:  # noqa: BLE001 - any failure means unreachable
-        return None
+        return CANNOT_CONNECT
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -56,12 +79,16 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             host = user_input[CONF_HOST]
             port = user_input[CONF_PORT]
-            state = await _probe(self.hass, host, port)
-            if state is None:
+            if not user_input.get(CONF_API_TOKEN):
+                user_input.pop(CONF_API_TOKEN, None)
+            error = await _probe(self.hass, host, port, user_input.get(CONF_API_TOKEN))
+            if error:
                 return self.async_show_form(
                     step_id="user",
-                    data_schema=STEP_SCHEMA,
-                    errors={"base": "cannot_connect"},
+                    data_schema=self.add_suggested_values_to_schema(
+                        STEP_SCHEMA, user_input
+                    ),
+                    errors={"base": error},
                 )
             await self.async_set_unique_id(f"{host}:{port}")
             self._abort_if_unique_id_configured()
@@ -70,6 +97,33 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data=user_input,
             )
         return self.async_show_form(step_id="user", data_schema=STEP_SCHEMA)
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]):
+        """The daemon rejected the token: ask for the current one."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None):
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            token = user_input[CONF_API_TOKEN]
+            error = await _probe(
+                self.hass, entry.data[CONF_HOST], entry.data[CONF_PORT], token
+            )
+            if error is None:
+                # no reload: the client reads the token from the entry on
+                # every request and its retry loop reconnects
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, CONF_API_TOKEN: token}
+                )
+                return self.async_abort(reason="reauth_successful")
+            errors["base"] = error
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=REAUTH_SCHEMA,
+            description_placeholders={"host": entry.data[CONF_HOST]},
+            errors=errors,
+        )
 
     @staticmethod
     @callback

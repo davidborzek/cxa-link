@@ -7,20 +7,31 @@
         "data": {
           "host": "Host",
           "port": "Port",
-          "volume_repeat": "Volume steps per button press"
+          "volume_repeat": "Volume steps per button press",
+          "api_token": "API token"
         },
         "data_description": {
           "host": "IP address or hostname of the Raspberry Pi (or other machine) running cxa-link.",
           "port": "HTTP port of the daemon (default 9696).",
-          "volume_repeat": "How many RC5 volume steps one press of volume up/down sends. Start with 1."
+          "volume_repeat": "How many RC5 volume steps one press of volume up/down sends. Start with 1.",
+          "api_token": "Only if the daemon has CXA_LINK_TOKEN set. Leave empty otherwise."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New API token",
+        "description": "The cxa-link daemon on {host} rejected the API token. Enter the token from its CXA_LINK_TOKEN setting.",
+        "data": {
+          "api_token": "API token"
         }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to the daemon. Check that cxa-link is running and the host and port are right."
+      "cannot_connect": "Failed to connect to the daemon. Check that cxa-link is running and the host and port are right.",
+      "invalid_auth": "The daemon rejected the API token."
     },
     "abort": {
-      "already_configured": "This CXA Link daemon is already configured"
+      "already_configured": "This CXA Link daemon is already configured",
+      "reauth_successful": "The new token works."
     }
   },
   "entity": {
