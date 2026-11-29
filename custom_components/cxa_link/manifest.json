@@ -1,7 +1,9 @@
 {
   "domain": "cxa_link",
   "name": "CXA Link",
-  "codeowners": ["@davidborzek"],
+  "codeowners": [
+    "@davidborzek"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/davidborzek/cxa-link",
   "integration_type": "hub",
