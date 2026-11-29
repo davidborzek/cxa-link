@@ -69,8 +69,10 @@ const SERIAL: &[(&str, &str)] = &[
     ("sourceprev", "3,03"),
 ];
 
-/// serial state queries (reply lines are applied to the hub)
-const QUERIES: &[&str] = &["1,01", "1,03", "3,01"];
+/// serial state queries (reply lines are applied to the hub); the
+/// version queries ride along, so a value missed while the amp was
+/// booting is filled in on the next round
+const QUERIES: &[&str] = &["1,01", "1,03", "3,01", "13,01", "13,02"];
 
 /// RC5 (system 16): volume only, 114ms gap between repeats
 const RC5: &[(&str, u8)] = &[("volup", 16), ("voldown", 17)];
@@ -221,7 +223,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .collect::<Vec<_>>()
                 .join(", ")
         ))?;
-    let hub = Arc::new(Hub::new(sources));
+    let hub = Arc::new(Hub::new(sources, &cli.model));
     let serial = serial::SerialLink::open(&cli.device, {
         let hub = hub.clone();
         move |line| {
@@ -434,7 +436,7 @@ mod tests {
 
     fn test_app() -> AppState {
         AppState {
-            hub: Arc::new(Hub::new(SOURCES)),
+            hub: Arc::new(Hub::new(SOURCES, "cxa61")),
             commands: Arc::new(FakeCommands),
         }
     }

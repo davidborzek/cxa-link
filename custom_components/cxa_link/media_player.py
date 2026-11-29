@@ -2,32 +2,24 @@
 
 from __future__ import annotations
 
-import asyncio
-import json
 import logging
 from typing import Any
 
-import aiohttp
 from homeassistant.components.media_player import (
     MediaPlayerEntity,
     MediaPlayerEntityFeature,
     MediaPlayerState,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 
+from .client import CxaLinkClient
 from .const import (
     CONF_VOLUME_REPEAT,
     DEFAULT_VOLUME_REPEAT,
-    DOMAIN,
     OPTIMISTIC_TIMEOUT,
-    RECONNECT_DELAYS,
-    STREAM_READ_TIMEOUT,
-    TIMEOUT,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,7 +30,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    async_add_entities([CxaAmp(hass, entry)])
+    async_add_entities([CxaAmp(entry.runtime_data)])
 
 
 class CxaAmp(MediaPlayerEntity):
@@ -56,88 +48,43 @@ class CxaAmp(MediaPlayerEntity):
         | MediaPlayerEntityFeature.SELECT_SOURCE
     )
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
-        self.hass = hass
-        self._session = async_get_clientsession(hass)
-        self._entry = entry
-        self._host = entry.data[CONF_HOST]
-        self._port = entry.data.get(CONF_PORT, 9696)
-        self._attr_unique_id = f"{DOMAIN}_{self._host}_{self._port}"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, self._attr_unique_id)},
-            "name": f"CXA {self._host}",
-            "manufacturer": "Cambridge Audio",
-        }
-        self._state: dict[str, Any] = {}
+    def __init__(self, client: CxaLinkClient) -> None:
+        self._client = client
+        self._attr_unique_id = client.unique_id
+        self._attr_device_info = client.device_info
         self._optimistic: dict[str, str] = {}
         self._optimistic_reset: CALLBACK_TYPE | None = None
 
     @property
-    def _base_url(self) -> str:
-        return f"http://{self._host}:{self._port}"
+    def _state(self) -> dict[str, Any]:
+        return self._client.state
+
+    @property
+    def available(self) -> bool:
+        return self._client.available
 
     @property
     def _volume_repeat(self) -> int:
-        return self._entry.options.get(
+        entry = self._client.entry
+        return entry.options.get(
             CONF_VOLUME_REPEAT,
-            self._entry.data.get(CONF_VOLUME_REPEAT, DEFAULT_VOLUME_REPEAT),
+            entry.data.get(CONF_VOLUME_REPEAT, DEFAULT_VOLUME_REPEAT),
         )
 
-    # --- push stream ---
+    # --- push stream (shared client) ---
 
     async def async_added_to_hass(self) -> None:
-        self._entry.async_create_background_task(
-            self.hass, self._listen(), f"{DOMAIN} events {self._host}"
-        )
+        self.async_on_remove(self._client.add_listener(self._on_update))
 
     async def async_will_remove_from_hass(self) -> None:
         if self._optimistic_reset is not None:
             self._optimistic_reset()
             self._optimistic_reset = None
 
-    async def _listen(self) -> None:
-        """Keep GET /events open; reconnect with backoff on any failure."""
-        attempt = 0
-        while True:
-            try:
-                await self._consume_stream()
-                _LOGGER.debug("cxa-link event stream closed by daemon")
-            except asyncio.CancelledError:
-                raise
-            except (aiohttp.ClientError, TimeoutError) as err:
-                _LOGGER.debug("cxa-link event stream failed: %s", err)
-            if self._attr_available:
-                attempt = 0  # was connected: restart the backoff
-                _LOGGER.warning("cxa-link %s unreachable, reconnecting", self._host)
-                self._attr_available = False
-                self.async_write_ha_state()
-            await asyncio.sleep(
-                RECONNECT_DELAYS[min(attempt, len(RECONNECT_DELAYS) - 1)]
-            )
-            attempt += 1
-
-    async def _consume_stream(self) -> None:
-        timeout = aiohttp.ClientTimeout(
-            total=None, connect=TIMEOUT, sock_read=STREAM_READ_TIMEOUT
-        )
-        async with self._session.get(
-            f"{self._base_url}/events", timeout=timeout
-        ) as resp:
-            resp.raise_for_status()
-            async for raw in resp.content:
-                line = raw.decode(errors="replace").strip()
-                if not line.startswith("data:"):
-                    continue  # blank separators and ": ping" keepalives
-                try:
-                    self._state = json.loads(line[5:])
-                except ValueError:
-                    _LOGGER.warning("cxa-link sent invalid event: %s", line)
-                    continue
-                self._drop_confirmed()
-                if not self._attr_available:
-                    _LOGGER.info("cxa-link %s connected", self._host)
-                self._attr_available = True
-                self.async_write_ha_state()
+    @callback
+    def _on_update(self) -> None:
+        self._drop_confirmed()
+        self.async_write_ha_state()
 
     # --- commands ---
 
@@ -148,14 +95,7 @@ class CxaAmp(MediaPlayerEntity):
         confirms it via /events (power-on takes ~3 s) or OPTIMISTIC_TIMEOUT."""
         if expect:
             self._expect(expect)
-        query = "&".join(f"{k}={v}" for k, v in (("cmd", cmd), *params.items()) if v)
-        try:
-            resp = await self._session.get(
-                f"{self._base_url}/?{query}", timeout=TIMEOUT
-            )
-            body = await resp.text()
-        except (aiohttp.ClientError, TimeoutError) as err:
-            body = str(err)
+        body = await self._client.command(cmd, **params)
         if not body.startswith("OK"):
             _LOGGER.warning("cxa-link %s failed: %s", cmd, body)
             self._drop_expected(expect or {})

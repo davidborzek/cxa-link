@@ -16,5 +16,12 @@
     "abort": {
       "already_configured": "This CXA Link daemon is already configured"
     }
+  },
+  "entity": {
+    "sensor": {
+      "firmware": {
+        "name": "Amplifier firmware"
+      }
+    }
   }
 }

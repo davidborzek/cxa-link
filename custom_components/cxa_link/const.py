@@ -10,3 +10,5 @@ STREAM_READ_TIMEOUT = 45
 RECONNECT_DELAYS = (1, 2, 5, 10)
 # power-on is only confirmed after the amp has booted (~3 s)
 OPTIMISTIC_TIMEOUT = 10
+# --model value → device model shown in Home Assistant
+MODEL_NAMES = {"cxa61": "CXA61", "cxa81": "CXA81"}
