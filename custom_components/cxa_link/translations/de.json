@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit cxa-link verbinden",
+        "description": "Gib die Adresse des Rechners ein, auf dem der cxa-link-Daemon neben deinem Verstärker läuft.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "volume_repeat": "Lautstärkeschritte pro Tastendruck"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname des Raspberry Pi (oder anderen Rechners), auf dem cxa-link läuft.",
+          "port": "HTTP-Port des Daemons (Standard 9696).",
+          "volume_repeat": "Wie viele RC5-Lautstärkeschritte ein Druck auf lauter/leiser sendet. Beginne mit 1."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zum Daemon fehlgeschlagen. Prüfe, ob cxa-link läuft und Host und Port stimmen."
+    },
+    "abort": {
+      "already_configured": "Dieser CXA-Link-Daemon ist bereits eingerichtet"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "firmware": {
+        "name": "Verstärker-Firmware"
+      }
+    }
+  }
+}
