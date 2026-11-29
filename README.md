@@ -146,8 +146,13 @@ line. See [docs/api.md](docs/api.md).
 ## Development
 
 ```sh
-nix develop      # cargo, clippy, rustfmt
 cargo test
+
+# static binaries for the Pi, no cross toolchain needed (rust-lld links)
+rustup target add aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf
+cargo build --release --target aarch64-unknown-linux-musl
+
+# or with Nix, including the mestro .tcz
 nix build .#cxa-link-aarch64 .#cxa-link-armv7 .#cxa-link-tcz
 ```
 

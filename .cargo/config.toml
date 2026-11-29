@@ -1,0 +1,8 @@
+# Static musl builds for the Pi without a cross toolchain: the musl targets
+# ship their own libc and crt objects, rust-lld (bundled with Rust) links.
+# rustup target add aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.armv7-unknown-linux-musleabihf]
+linker = "rust-lld"
