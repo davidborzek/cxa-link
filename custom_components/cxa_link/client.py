@@ -71,7 +71,7 @@ class CxaLinkClient:
         return lambda: self._listeners.remove(listener)
 
     @callback
-    def _notify(self) -> None:
+    def notify(self) -> None:
         for listener in list(self._listeners):
             listener()
 
@@ -90,7 +90,7 @@ class CxaLinkClient:
                 attempt = 0  # was connected: restart the backoff
                 _LOGGER.warning("cxa-link %s unreachable, reconnecting", self.host)
                 self.available = False
-                self._notify()
+                self.notify()
             await asyncio.sleep(
                 RECONNECT_DELAYS[min(attempt, len(RECONNECT_DELAYS) - 1)]
             )
@@ -116,7 +116,7 @@ class CxaLinkClient:
                 if not self.available:
                     _LOGGER.info("cxa-link %s connected", self.host)
                 self.available = True
-                self._notify()
+                self.notify()
 
     @callback
     def _update_device(self, state: dict[str, Any]) -> None:

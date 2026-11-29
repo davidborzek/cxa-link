@@ -17,6 +17,9 @@ from homeassistant.helpers.event import async_call_later
 
 from .client import CxaLinkClient
 from .const import (
+    ATTR_SOURCE_ID,
+    CONF_HIDDEN_SOURCES,
+    CONF_SOURCE_NAMES,
     CONF_VOLUME_REPEAT,
     DEFAULT_VOLUME_REPEAT,
     OPTIMISTIC_TIMEOUT,
@@ -146,13 +149,37 @@ class CxaAmp(MediaPlayerEntity):
     def is_volume_muted(self) -> bool | None:
         return {"on": True, "off": False}.get(self._value("mute"))
 
+    # --- input names (options) ---
+
+    @property
+    def _names(self) -> dict[str, str]:
+        return self._client.entry.options.get(CONF_SOURCE_NAMES, {})
+
+    def _display(self, source: str) -> str:
+        return self._names.get(source, source)
+
+    def _source_id(self, display: str) -> str:
+        """A name from the list or a raw id (automations written before)."""
+        for source, name in self._names.items():
+            if name == display:
+                return source
+        return display
+
     @property
     def source(self) -> str | None:
-        return self._value("source") or None
+        source = self._value("source")
+        return self._display(source) if source else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        source = self._value("source")
+        return {ATTR_SOURCE_ID: source} if source else None
 
     @property
     def source_list(self) -> list[str] | None:
-        return self._state.get("sources") or None
+        hidden = set(self._client.entry.options.get(CONF_HIDDEN_SOURCES, []))
+        sources = [s for s in self._state.get("sources", []) if s not in hidden]
+        return [self._display(s) for s in sources] or None
 
     async def async_turn_on(self) -> None:
         await self._cmd("on", expect={"power": "on"})
@@ -172,6 +199,7 @@ class CxaAmp(MediaPlayerEntity):
 
     async def async_select_source(self, source: str) -> None:
         # selecting an input wakes the amp from standby by itself
+        source_id = self._source_id(source)
         await self._cmd(
-            "sourceset", expect={"power": "on", "source": source}, data=source
+            "sourceset", expect={"power": "on", "source": source_id}, data=source_id
         )
