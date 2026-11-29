@@ -114,6 +114,8 @@ Your amp shows up as a media player.
   amp has no absolute volume.
 - **Live state:** the daemon pushes every change, including ones made with the
   amp's own remote or knob; no polling.
+- **Device info:** the model and the cxa-link version, and a diagnostic
+  *Amplifier firmware* sensor with the firmware id the amp reports.
 
 ## FAQ
 

@@ -42,11 +42,18 @@ All endpoints answer `GET`.
 The current state as JSON:
 
 ```json
-{"power":"on","mute":"off","source":"a1","sources":["a1","a2","a3","a4","d1","d2","d3","mp3","bluetooth","usb"]}
+{"power":"on","mute":"off","source":"a1","sources":["a1","a2","a3","a4","d1","d2","d3","mp3","bluetooth","usb"],"protocol":"1.1","firmware":"05C00G01A61E","model":"cxa61","version":"0.2.0"}
 ```
 
-`power` and `mute` are `"on"`, `"off"` or `null` (not known yet); `source`
-is an input name, or `""` while unknown.
+| Field | |
+|---|---|
+| `power`, `mute` | `"on"`, `"off"`, or `null` while not known yet |
+| `source` | input name, or `""` while unknown |
+| `sources` | input names of the configured model |
+| `protocol` | the amp's serial protocol version, `null` until it answered |
+| `firmware` | the amp's raw firmware id, `null` until it answered |
+| `model` | the `--model` the daemon runs with |
+| `version` | the cxa-link daemon version |
 
 ### `GET /events`
 
@@ -65,7 +72,8 @@ data: {"power":"on","mute":"on","source":"a1","sources":[...]}
 
 The state comes from the amp itself: it announces every change, including
 ones made with its remote or front panel. The daemon also re-queries it every
-30 seconds as a safety net.
+30 seconds as a safety net; the protocol and firmware versions are part of
+that query.
 
 ### `GET /?cmd=<action>[&data=<input>][&repeat=<n>]`
 

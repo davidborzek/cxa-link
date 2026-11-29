@@ -16,6 +16,10 @@ pub struct State {
     power: Option<String>,
     mute: Option<String>,
     source: Option<String>,
+    /// serial protocol version ("1.1") and raw firmware id
+    /// ("05C00G01A61E"), answered to the version queries
+    protocol: Option<String>,
+    firmware: Option<String>,
 }
 
 impl State {
@@ -54,6 +58,16 @@ impl State {
                 self.source = Some(value);
                 (changed, "source")
             }
+            ("14", "01") => {
+                let changed = self.protocol.as_deref() != Some(data);
+                self.protocol = Some(data.to_string());
+                (changed, "protocol")
+            }
+            ("14", "02") => {
+                let changed = self.firmware.as_deref() != Some(data);
+                self.firmware = Some(data.to_string());
+                (changed, "firmware")
+            }
             // protocol errors ("00,01"…): the amp refused something,
             // the state itself is untouched
             ("00", _) => {
@@ -67,14 +81,14 @@ impl State {
         };
         if changed {
             serial::log(&format!(
-                "state {field} changed (from #{line}): power={:?} mute={:?} source={:?}",
-                self.power, self.mute, self.source
+                "state {field} changed (from #{line}): power={:?} mute={:?} source={:?} firmware={:?}",
+                self.power, self.mute, self.source, self.firmware
             ));
         }
         changed
     }
 
-    fn json(&self, sources: &[(&str, u8)]) -> String {
+    fn json(&self, sources: &[(&str, u8)], identity: &str) -> String {
         let f = |v: &Option<String>, n: &str| match v {
             Some(s) => format!("\"{n}\":\"{s}\""),
             None => format!("\"{n}\":null"),
@@ -85,11 +99,13 @@ impl State {
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "{{{},{},\"source\":\"{}\",\"sources\":[{}]}}",
+            "{{{},{},\"source\":\"{}\",\"sources\":[{}],{},{},{identity}}}",
             f(&self.power, "power"),
             f(&self.mute, "mute"),
             self.source.as_deref().unwrap_or(""),
-            list
+            list,
+            f(&self.protocol, "protocol"),
+            f(&self.firmware, "firmware")
         )
     }
 }
@@ -119,14 +135,20 @@ pub fn source_code(sources: &[(&str, u8)], name: &str) -> Option<u8> {
 /// usable without a tokio runtime.
 pub struct Hub {
     sources: &'static [(&'static str, u8)],
+    /// fixed JSON fields: the configured model and the daemon version
+    identity: String,
     state: Mutex<State>,
     events: broadcast::Sender<String>,
 }
 
 impl Hub {
-    pub fn new(sources: &'static [(&'static str, u8)]) -> Self {
+    pub fn new(sources: &'static [(&'static str, u8)], model: &str) -> Self {
         Hub {
             sources,
+            identity: format!(
+                "\"model\":\"{model}\",\"version\":\"{}\"",
+                env!("CARGO_PKG_VERSION")
+            ),
             state: Mutex::new(State::default()),
             events: broadcast::channel(EVENT_CAPACITY).0,
         }
@@ -141,7 +163,7 @@ impl Hub {
         let mut state = self.state.lock().unwrap();
         let changed = state.apply(self.sources, line);
         if changed {
-            let _ = self.events.send(state.json(self.sources));
+            let _ = self.events.send(state.json(self.sources, &self.identity));
         }
         changed
     }
@@ -152,11 +174,17 @@ impl Hub {
     /// lock.
     pub fn subscribe(&self) -> (String, broadcast::Receiver<String>) {
         let state = self.state.lock().unwrap();
-        (state.json(self.sources), self.events.subscribe())
+        (
+            state.json(self.sources, &self.identity),
+            self.events.subscribe(),
+        )
     }
 
     pub fn snapshot_json(&self) -> String {
-        self.state.lock().unwrap().json(self.sources)
+        self.state
+            .lock()
+            .unwrap()
+            .json(self.sources, &self.identity)
     }
 
     pub fn power_is_on(&self) -> bool {
@@ -205,8 +233,32 @@ mod tests {
     }
 
     #[test]
+    fn apply_parses_version_replies() {
+        let mut state = State::default();
+        assert!(state.apply(SOURCES, "14,01,1.1"));
+        assert!(state.apply(SOURCES, "14,02,05C00G01A61E"));
+        assert_eq!(state.protocol.as_deref(), Some("1.1"));
+        assert_eq!(state.firmware.as_deref(), Some("05C00G01A61E"));
+        // repeated answers from the periodic query change nothing
+        assert!(!state.apply(SOURCES, "14,02,05C00G01A61E"));
+    }
+
+    #[test]
+    fn json_carries_versions_once_known() {
+        let hub = Hub::new(SOURCES, "cxa61");
+        assert!(hub.snapshot_json().contains("\"firmware\":null"));
+        hub.apply_line("14,02,05C00G01A61E");
+        hub.apply_line("14,01,1.1");
+        let json = hub.snapshot_json();
+        assert!(json.contains("\"firmware\":\"05C00G01A61E\""));
+        assert!(json.contains("\"protocol\":\"1.1\""));
+        assert!(json.contains("\"model\":\"cxa61\""));
+        assert!(json.contains(&format!("\"version\":\"{}\"", env!("CARGO_PKG_VERSION"))));
+    }
+
+    #[test]
     fn power_is_on_follows_power_lines() {
-        let hub = Hub::new(SOURCES);
+        let hub = Hub::new(SOURCES, "cxa61");
         assert!(!hub.power_is_on(), "unknown power is not on");
         hub.apply_line("02,01,1");
         assert!(hub.power_is_on());
@@ -224,7 +276,7 @@ mod tests {
 
     #[test]
     fn subscriber_gets_initial_json_then_one_event_per_change() {
-        let hub = Hub::new(SOURCES);
+        let hub = Hub::new(SOURCES, "cxa61");
         let (snapshot, mut events) = hub.subscribe();
         // first event right away: the current (still unknown) state
         assert_eq!(snapshot, hub.snapshot_json());
@@ -247,7 +299,7 @@ mod tests {
 
     #[test]
     fn lagged_receiver_keeps_receiving() {
-        let hub = Hub::new(SOURCES);
+        let hub = Hub::new(SOURCES, "cxa61");
         let (_, mut events) = hub.subscribe();
         // more changes than the ring holds: recv reports the lag
         for i in 0..(EVENT_CAPACITY + 4) {
