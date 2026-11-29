@@ -10,7 +10,7 @@ from typing import Any
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_API_TOKEN, CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -26,6 +26,10 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def auth_headers(token: str | None) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"} if token else {}
 
 
 class CxaLinkClient:
@@ -46,6 +50,11 @@ class CxaLinkClient:
         self.state: dict[str, Any] = {}
         self.available = False
         self._listeners: list[Callable[[], None]] = []
+
+    @property
+    def _headers(self) -> dict[str, str]:
+        # read on every request: a reauth updates the entry in place
+        return auth_headers(self.entry.data.get(CONF_API_TOKEN))
 
     @property
     def base_url(self) -> str:
@@ -84,6 +93,14 @@ class CxaLinkClient:
                 _LOGGER.debug("cxa-link event stream closed by daemon")
             except asyncio.CancelledError:
                 raise
+            except aiohttp.ClientResponseError as err:
+                if err.status == 401:
+                    _LOGGER.warning("cxa-link %s rejected the API token", self.host)
+                    # asks the user for the new token; retries keep running so
+                    # the entity recovers once the token is entered
+                    self.entry.async_start_reauth(self.hass)
+                else:
+                    _LOGGER.debug("cxa-link event stream failed: %s", err)
             except (aiohttp.ClientError, TimeoutError) as err:
                 _LOGGER.debug("cxa-link event stream failed: %s", err)
             if self.available:
@@ -100,7 +117,9 @@ class CxaLinkClient:
         timeout = aiohttp.ClientTimeout(
             total=None, connect=TIMEOUT, sock_read=STREAM_READ_TIMEOUT
         )
-        async with self.session.get(f"{self.base_url}/events", timeout=timeout) as resp:
+        async with self.session.get(
+            f"{self.base_url}/events", timeout=timeout, headers=self._headers
+        ) as resp:
             resp.raise_for_status()
             async for raw in resp.content:
                 line = raw.decode(errors="replace").strip()
@@ -136,7 +155,9 @@ class CxaLinkClient:
         """Run an action; returns the daemon's reply ("OK ..." or the error)."""
         query = "&".join(f"{k}={v}" for k, v in (("cmd", cmd), *params.items()) if v)
         try:
-            resp = await self.session.get(f"{self.base_url}/?{query}", timeout=TIMEOUT)
+            resp = await self.session.get(
+                f"{self.base_url}/?{query}", timeout=TIMEOUT, headers=self._headers
+            )
             return await resp.text()
         except (aiohttp.ClientError, TimeoutError) as err:
             return str(err)

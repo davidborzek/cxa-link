@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_API_TOKEN, CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -18,7 +18,11 @@ FIRMWARE = "sensor.cxa_127_0_0_1_amplifier_firmware"
 
 
 async def setup_entry(
-    hass: HomeAssistant, daemon: FakeDaemon, volume_repeat: int = 1
+    hass: HomeAssistant,
+    daemon: FakeDaemon,
+    volume_repeat: int = 1,
+    token: str | None = None,
+    wait_available: bool = True,
 ) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -28,10 +32,13 @@ async def setup_entry(
             CONF_HOST: daemon.host,
             CONF_PORT: daemon.port,
             CONF_VOLUME_REPEAT: volume_repeat,
+            **({CONF_API_TOKEN: token} if token else {}),
         },
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
+    if not wait_available:
+        return entry
     await wait_for(
         hass,
         lambda: (

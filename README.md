@@ -143,6 +143,11 @@ amps with an RS-232 port or a *Control In* socket may work with small changes
 with the model and its protocol document, or send a pull request: adding a
 model is mostly one table in `src/main.rs`.
 
+**Can I lock the API down?**
+Yes: set `CXA_LINK_TOKEN` on the daemon (`/etc/default/cxa-link`) and enter
+the same token when adding the integration. Without the token every request
+gets `401`. See [docs/api.md](docs/api.md#authentication).
+
 **Can other tools use it?**
 Yes: the daemon has a small HTTP API with a live event stream, and a command
 line. See [docs/api.md](docs/api.md).

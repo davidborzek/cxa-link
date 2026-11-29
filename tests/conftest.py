@@ -31,6 +31,8 @@ class FakeDaemon:
             "version": "9.9.9",
         }
         self.commands: list[dict[str, str]] = []
+        # when set, every request needs "Authorization: Bearer <token>"
+        self.token: str | None = None
         # what the daemon answers to a command; tests may change it
         self.reply = "OK"
         self._subscribers: list[asyncio.Queue[str | None]] = []
@@ -77,8 +79,17 @@ class FakeDaemon:
         self.commands.append(dict(request.query))
         return web.Response(text=self.reply)
 
+    @web.middleware
+    async def _auth(self, request: web.Request, handler):
+        if (
+            self.token
+            and request.headers.get("Authorization") != f"Bearer {self.token}"
+        ):
+            return web.Response(status=401, text="unauthorized")
+        return await handler(request)
+
     def app(self) -> web.Application:
-        app = web.Application()
+        app = web.Application(middlewares=[self._auth])
         app.router.add_get("/state", self.handle_state)
         app.router.add_get("/events", self.handle_events)
         app.router.add_get("/", self.handle_cmd)

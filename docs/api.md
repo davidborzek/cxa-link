@@ -93,4 +93,20 @@ curl 'http://pi:9696/?cmd=sourceset&data=d2'
 curl 'http://pi:9696/?cmd=volup&repeat=2'
 ```
 
-There is no authentication: run the daemon on a trusted network only.
+### Authentication
+
+Without a token the API is open: run the daemon on a trusted network only.
+
+Set `CXA_LINK_TOKEN` in the daemon's environment (`/etc/default/cxa-link`
+with systemd, `/data/cxa-link.env` on mestro) to require a token. Every
+request, `/events` included, then needs the header
+`Authorization: Bearer <token>`; anything else gets `401 Unauthorized`.
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" http://pi:9696/state
+```
+
+The token is never logged. It is not a command-line flag, because flags are
+visible to every user in `ps`. Traffic is plain HTTP, so the token protects
+against other devices on the network sending commands, not against someone
+who can read the traffic.
