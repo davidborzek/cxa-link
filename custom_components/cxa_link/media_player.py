@@ -17,6 +17,7 @@ from homeassistant.helpers.event import async_call_later
 
 from .client import CxaLinkClient
 from .const import (
+    ATTR_SOURCE_ID,
     CONF_HIDDEN_SOURCES,
     CONF_SOURCE_NAMES,
     CONF_VOLUME_REPEAT,
@@ -168,6 +169,11 @@ class CxaAmp(MediaPlayerEntity):
     def source(self) -> str | None:
         source = self._value("source")
         return self._display(source) if source else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        source = self._value("source")
+        return {ATTR_SOURCE_ID: source} if source else None
 
     @property
     def source_list(self) -> list[str] | None:

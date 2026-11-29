@@ -34,26 +34,31 @@
     "step": {
       "init": {
         "title": "CXA Link options",
-        "description": "Name the inputs as they appear in Home Assistant; leave a name empty to keep the input's id (a1, d2, …).",
+        "description": "Give inputs a name for Home Assistant. Automations can still use the input id (a1, d2, …): it is kept in the media player's `source_id` attribute.",
         "data": {
           "volume_repeat": "Volume steps per button press",
-          "hidden_sources": "Hidden inputs",
-          "name_a1": "Name for A1",
-          "name_a2": "Name for A2",
-          "name_a3": "Name for A3",
-          "name_a4": "Name for A4",
-          "name_d1": "Name for D1",
-          "name_d2": "Name for D2",
-          "name_d3": "Name for D3",
-          "name_mp3": "Name for MP3",
-          "name_bluetooth": "Name for Bluetooth",
-          "name_usb": "Name for USB",
-          "name_a1balanced": "Name for A1 balanced"
+          "source_names": "Input names",
+          "hidden_sources": "Hidden inputs"
         },
         "data_description": {
           "volume_repeat": "How many RC5 volume steps one press of volume up/down sends.",
+          "source_names": "One entry per named input. Inputs without an entry keep their id.",
           "hidden_sources": "Inputs left out of the source list. The amp's current input is still shown."
         }
+      }
+    },
+    "error": {
+      "empty_name": "Every input name needs a name.",
+      "duplicate_source": "An input can only have one name.",
+      "duplicate_name": "Two inputs can't share a name.",
+      "name_is_input_id": "A name can't be another input's id (that would make selecting ambiguous)."
+    }
+  },
+  "selector": {
+    "source_names": {
+      "fields": {
+        "source": "Input",
+        "name": "Name"
       }
     }
   }
