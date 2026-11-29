@@ -148,7 +148,8 @@ line. See [docs/api.md](docs/api.md).
 ## Development
 
 ```sh
-cargo test
+cargo test                                  # daemon
+pip install -r requirements_test.txt && pytest   # Home Assistant integration
 
 # static binaries for the Pi, no cross toolchain needed (rust-lld links)
 rustup target add aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf
