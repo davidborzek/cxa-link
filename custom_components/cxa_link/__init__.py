@@ -18,7 +18,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: CxaLinkConfigEntry) -> b
     entry.runtime_data = CxaLinkClient(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.runtime_data.start()
+    entry.async_on_unload(entry.add_update_listener(_options_updated))
     return True
+
+
+async def _options_updated(hass: HomeAssistant, entry: CxaLinkConfigEntry) -> None:
+    """Names and hidden inputs only change how state is shown: just redraw."""
+    entry.runtime_data.notify()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CxaLinkConfigEntry) -> bool:

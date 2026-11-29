@@ -107,11 +107,12 @@ Your amp shows up as a media player.
 
 ## In Home Assistant
 
-- **Power, mute, input:** as on any media player; the input list matches the
-  model (`a1` … `usb`).
-- **Volume:** up/down buttons. *Volume steps per button press*, asked when
-  you add the integration, sets how big one press is. There is no slider: the
-  amp has no absolute volume.
+- **Power, mute, input:** as on any media player. Under *Configure* you can
+  name the inputs (`d2` → "TV") and hide the ones you don't use; automations
+  may still select an input by its id.
+- **Volume:** up/down buttons. *Volume steps per button press* (also under
+  *Configure*) sets how big one press is. There is no slider: the amp has no
+  absolute volume.
 - **Live state:** the daemon pushes every change, including ones made with the
   amp's own remote or knob; no polling.
 - **Device info:** the model and the cxa-link version, and a diagnostic

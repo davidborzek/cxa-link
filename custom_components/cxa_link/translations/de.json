@@ -29,5 +29,32 @@
         "name": "Verstärker-Firmware"
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "CXA-Link-Optionen",
+        "description": "Benenne die Eingänge so, wie sie in Home Assistant erscheinen sollen; ein leerer Name behält die Kennung (a1, d2, …).",
+        "data": {
+          "volume_repeat": "Lautstärkeschritte pro Tastendruck",
+          "hidden_sources": "Ausgeblendete Eingänge",
+          "name_a1": "Name für A1",
+          "name_a2": "Name für A2",
+          "name_a3": "Name für A3",
+          "name_a4": "Name für A4",
+          "name_d1": "Name für D1",
+          "name_d2": "Name für D2",
+          "name_d3": "Name für D3",
+          "name_mp3": "Name für MP3",
+          "name_bluetooth": "Name für Bluetooth",
+          "name_usb": "Name für USB",
+          "name_a1balanced": "Name für A1 balanced"
+        },
+        "data_description": {
+          "volume_repeat": "Wie viele RC5-Lautstärkeschritte ein Druck auf lauter/leiser sendet.",
+          "hidden_sources": "Eingänge, die nicht in der Quellenliste erscheinen. Der aktuelle Eingang des Verstärkers wird trotzdem angezeigt."
+        }
+      }
+    }
   }
 }

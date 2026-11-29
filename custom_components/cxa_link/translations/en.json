@@ -29,5 +29,32 @@
         "name": "Amplifier firmware"
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "CXA Link options",
+        "description": "Name the inputs as they appear in Home Assistant; leave a name empty to keep the input's id (a1, d2, …).",
+        "data": {
+          "volume_repeat": "Volume steps per button press",
+          "hidden_sources": "Hidden inputs",
+          "name_a1": "Name for A1",
+          "name_a2": "Name for A2",
+          "name_a3": "Name for A3",
+          "name_a4": "Name for A4",
+          "name_d1": "Name for D1",
+          "name_d2": "Name for D2",
+          "name_d3": "Name for D3",
+          "name_mp3": "Name for MP3",
+          "name_bluetooth": "Name for Bluetooth",
+          "name_usb": "Name for USB",
+          "name_a1balanced": "Name for A1 balanced"
+        },
+        "data_description": {
+          "volume_repeat": "How many RC5 volume steps one press of volume up/down sends.",
+          "hidden_sources": "Inputs left out of the source list. The amp's current input is still shown."
+        }
+      }
+    }
   }
 }
