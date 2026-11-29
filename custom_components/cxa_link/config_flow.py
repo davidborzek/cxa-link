@@ -13,6 +13,7 @@ from homeassistant.const import CONF_API_TOKEN, CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .client import auth_headers
 from .const import (
@@ -75,6 +76,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    def __init__(self) -> None:
+        self._discovered: dict[str, Any] = {}
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
         if user_input is not None:
             host = user_input[CONF_HOST]
@@ -97,6 +101,56 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data=user_input,
             )
         return self.async_show_form(step_id="user", data_schema=STEP_SCHEMA)
+
+    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo):
+        """A daemon announced itself (_cxa-link._tcp): offer to add it."""
+        host, port = discovery_info.host, discovery_info.port or DEFAULT_PORT
+        await self.async_set_unique_id(f"{host}:{port}")
+        self._abort_if_unique_id_configured()
+        needs_token = discovery_info.properties.get("auth") == "1"
+        # a daemon with a token answers 401: that still proves it is there
+        if not needs_token and await _probe(self.hass, host, port, None):
+            return self.async_abort(reason=CANNOT_CONNECT)
+        self._discovered = {
+            CONF_HOST: host,
+            CONF_PORT: port,
+            "needs_token": needs_token,
+            "model": discovery_info.properties.get("model", "").upper(),
+        }
+        self.context["title_placeholders"] = {"host": host}
+        return await self.async_step_zeroconf_confirm()
+
+    async def async_step_zeroconf_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ):
+        host = self._discovered[CONF_HOST]
+        port = self._discovered[CONF_PORT]
+        schema: dict[Any, Any] = {
+            vol.Optional(CONF_VOLUME_REPEAT, default=DEFAULT_VOLUME_REPEAT): int,
+        }
+        if self._discovered["needs_token"]:
+            schema[vol.Required(CONF_API_TOKEN)] = selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+            )
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            token = user_input.get(CONF_API_TOKEN)
+            error = await _probe(self.hass, host, port, token)
+            if error is None:
+                return self.async_create_entry(
+                    title=f"CXA {host}",
+                    data={CONF_HOST: host, CONF_PORT: port, **user_input},
+                )
+            errors["base"] = error
+        return self.async_show_form(
+            step_id="zeroconf_confirm",
+            data_schema=vol.Schema(schema),
+            description_placeholders={
+                "host": host,
+                "model": self._discovered["model"] or "CXA",
+            },
+            errors=errors,
+        )
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]):
         """The daemon rejected the token: ask for the current one."""

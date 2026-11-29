@@ -4,6 +4,7 @@
 //! line straight into the shared hub; HTTP serves it: GET /state
 //! (JSON snapshot), GET /events (SSE push), GET /?cmd=... (actions).
 
+mod mdns;
 mod rc5;
 mod serial;
 mod state;
@@ -206,6 +207,9 @@ enum Command {
     Serve {
         #[arg(long, default_value_t = 9696)]
         port: u16,
+        /// don't announce the daemon over mDNS (_cxa-link._tcp)
+        #[arg(long)]
+        no_mdns: bool,
     },
 }
 
@@ -250,7 +254,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let sender = amp.rc5.as_mut().ok_or("raw needs the RC5 link (--pin)")?;
             sender.send(code, 1);
         }
-        Command::Serve { port } => serve(amp, port)?,
+        Command::Serve { port, no_mdns } => serve(amp, port, &cli.model, !no_mdns)?,
     }
     Ok(())
 }
@@ -263,7 +267,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ///
 /// actions: on off muteon muteoff sourcenext sourceprev
 /// sourceset (data=<source>) volup voldown
-fn serve(amp: Amp, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+fn serve(
+    amp: Amp,
+    port: u16,
+    model: &str,
+    announce: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     let hub = amp.hub.clone();
     let amp = Arc::new(Mutex::new(amp));
     // from the environment, not a flag: flags show up in `ps`
@@ -294,6 +303,10 @@ fn serve(amp: Amp, port: u16) -> Result<(), Box<dyn std::error::Error>> {
                 }
             });
 
+            // kept alive until the server stops; dropping it unregisters
+            let _announcement = announce
+                .then(|| mdns::announce(port, model, app.token.is_some()))
+                .flatten();
             println!(
                 "cxa-link serving on port {port} ({})",
                 if app.token.is_some() {
