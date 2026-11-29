@@ -1,0 +1,12 @@
+{
+  "domain": "cxa_link",
+  "name": "CXA Link",
+  "codeowners": ["@davidborzek"],
+  "config_flow": true,
+  "documentation": "https://github.com/davidborzek/cxa-link",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/davidborzek/cxa-link/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

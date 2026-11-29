@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "packages": {
+    ".": {
+      "release-type": "rust",
+      "package-name": "cxa-link",
+      "include-component-in-tag": false,
+      "extra-files": [
+        "flake.nix",
+        {
+          "type": "json",
+          "path": "custom_components/cxa_link/manifest.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    }
+  }
+}

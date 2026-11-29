@@ -1,0 +1,55 @@
+#!/bin/sh
+# cxa-link: CXA Link daemon for Cambridge Audio CXA amps (tcz extension).
+# Config: /data/cxa-link.env survives re-flashes (FAT editable):
+#   DEVICE=/dev/ttyUSB0   serial link (required, provides the state)
+#   PIN=4                 RC5 link (optional, for volume)
+#   PORT=9696
+#   ADDRESS=16
+#   MODEL=cxa61
+DEVICE=""
+PIN=""
+PORT=9696
+ADDRESS=16
+MODEL=cxa61
+[ -f /data/cxa-link.env ] && . /data/cxa-link.env
+
+BIN=/usr/bin/cxa-link
+PIDFILE=/var/run/cxa-link.pid
+LOGFILE=/tmp/cxa-link.log
+
+start() {
+	[ -z "$DEVICE" ] && {
+		echo "cxa-link: set DEVICE (serial) in /data/cxa-link.env, it is required" >&2
+		return 0
+	}
+	SET_ARGS="--device $DEVICE"
+	[ -n "$PIN" ] && SET_ARGS="$SET_ARGS --pin $PIN"
+	printf "Starting cxa-link: "
+	# stop by pidfile: -K -x never matched the running daemon on the overlay rootfs
+	start-stop-daemon -S -b -m -p "$PIDFILE" -O "$LOGFILE" -x "$BIN" -- \
+		$SET_ARGS --address "$ADDRESS" --model "$MODEL" serve --port "$PORT" \
+		&& echo "OK" || echo "FAIL"
+}
+
+stop() {
+	printf "Stopping cxa-link: "
+	start-stop-daemon -K -o -p "$PIDFILE" -n cxa-link
+	# fallback for instances started without a pidfile
+	killall cxa-link 2>/dev/null
+	rm -f "$PIDFILE"
+	echo "OK"
+}
+
+case "$1" in
+  start) start ;;
+  stop) stop ;;
+  restart)
+	stop
+	sleep 1
+	start
+	;;
+  *)
+	echo "usage: $0 {start|stop|restart}" >&2
+	exit 1
+	;;
+esac

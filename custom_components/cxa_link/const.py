@@ -1,0 +1,12 @@
+"""Constants for cxa-link."""
+
+DOMAIN = "cxa_link"
+DEFAULT_PORT = 9696
+DEFAULT_VOLUME_REPEAT = 1
+CONF_VOLUME_REPEAT = "volume_repeat"
+TIMEOUT = 5
+# /events sends a ping every 15s; three missed pings mean the stream is dead
+STREAM_READ_TIMEOUT = 45
+RECONNECT_DELAYS = (1, 2, 5, 10)
+# power-on is only confirmed after the amp has booted (~3 s)
+OPTIMISTIC_TIMEOUT = 10

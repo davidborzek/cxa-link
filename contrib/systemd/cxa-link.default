@@ -1,0 +1,18 @@
+# /etc/default/cxa-link: settings for cxa-link.service
+
+# Serial link (required): power, mute, source and the live state.
+# Prefer the stable /dev/serial/by-id/... path of your USB-serial adapter.
+DEVICE=/dev/ttyUSB0
+
+# RC5 link (optional, needed for volume): BCM GPIO number wired to the
+# amp's "Control In" socket. Leave empty without the RC5 cable.
+PIN=4
+
+# RC5 system address of the amp (16 for the CXA series)
+ADDRESS=16
+
+# cxa61 or cxa81 (picks the input names)
+MODEL=cxa61
+
+# HTTP port for Home Assistant and other clients
+PORT=9696

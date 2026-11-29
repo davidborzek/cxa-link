@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 280" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <style>
+    .card { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 2; }
+    .title { font-size: 18px; font-weight: 600; fill: #1f2328; }
+    .sub { font-size: 14px; fill: #57606a; }
+    .text { font-size: 15px; fill: #1f2328; }
+    .bold { font-weight: 600; }
+    .pad { fill: #ffffff; stroke: #8c959f; stroke-width: 1.5; }
+    .port { fill: #ffffff; stroke: #57606a; stroke-width: 2; }
+    .metal { fill: #afb8c1; stroke: #57606a; stroke-width: 1.5; }
+    .plug { fill: #2b2f36; }
+    .box { fill: #ffffff; stroke: #57606a; stroke-width: 2; }
+    .rc5 { stroke: #cf222e; }
+    .gnd { stroke: #1f2328; }
+    .usb { stroke: #8c959f; }
+    .serial { stroke: #0969da; }
+    .wire { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .rc5-text { fill: #cf222e; }
+    .serial-text { fill: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #161b22; stroke: #30363d; }
+      .title, .text { fill: #e6edf3; }
+      .sub { fill: #9198a1; }
+      .pad, .port, .box { fill: #0d1117; stroke: #8b949e; }
+      .metal { fill: #6e7681; stroke: #8b949e; }
+      .plug { fill: #484f58; }
+      .rc5 { stroke: #ff7b72; }
+      .gnd { stroke: #e6edf3; }
+      .usb { stroke: #8b949e; }
+      .serial { stroke: #4493f8; }
+      .rc5-text { fill: #ff7b72; }
+      .serial-text { fill: #4493f8; }
+    }
+  </style>
+
+  <!-- Raspberry Pi -->
+  <rect class="card" x="16" y="16" width="230" height="248" rx="16"/>
+  <text class="title" x="36" y="48">Raspberry Pi</text>
+  <text class="sub" x="36" y="98">GPIO</text>
+  <rect class="pad" x="132" y="80" width="98" height="26" rx="5"/>
+  <text class="text bold" x="140" y="98">7 · GPIO4</text>
+  <rect class="pad" x="132" y="118" width="98" height="26" rx="5"/>
+  <text class="text bold" x="140" y="136">9 · GND</text>
+  <rect class="port" x="160" y="196" width="70" height="34" rx="5"/>
+  <text class="text bold" x="178" y="218">USB</text>
+
+  <!-- amp rear panel -->
+  <rect class="card" x="584" y="16" width="200" height="248" rx="16"/>
+  <text class="title" x="604" y="48">CXA61 / 81</text>
+  <!-- Control In: RCA socket, opening on the left edge of the card -->
+  <circle class="metal" cx="626" cy="112" r="20"/>
+  <circle class="port" cx="626" cy="112" r="8"/>
+  <text class="text bold" x="656" y="108">Control In</text>
+  <text class="sub" x="656" y="126">RCA</text>
+  <!-- RS232C: D-sub 9 -->
+  <path class="port" d="M604 197 h48 l-5 32 h-38 z"/>
+  <text class="text bold" x="664" y="210">RS232C</text>
+  <text class="sub" x="664" y="228">D-sub 9</text>
+
+  <!-- RC5: two wires join in an RCA plug whose pin enters the socket centre -->
+  <path class="wire rc5" d="M230 93 H420 C452 93 452 106 482 106"/>
+  <path class="wire gnd" d="M230 131 H420 C452 131 452 118 482 118"/>
+  <rect class="plug" x="480" y="96" width="74" height="32" rx="8"/>
+  <rect class="metal" x="554" y="106" width="72" height="12" rx="3"/>
+  <text class="text bold rc5-text" x="262" y="82">RC5 → centre</text>
+  <text class="text" x="262" y="157">GND → shield</text>
+  <text class="sub" x="480" y="150">RCA plug · volume</text>
+
+  <!-- serial: USB → adapter → RS232C -->
+  <path class="wire usb" d="M230 213 H300"/>
+  <rect class="box" x="300" y="190" width="164" height="46" rx="12"/>
+  <text class="text bold" x="318" y="219">USB ↔ RS-232</text>
+  <path class="wire serial" d="M464 213 H606"/>
+  <text class="text bold serial-text" x="484" y="203">serial · required</text>
+</svg>

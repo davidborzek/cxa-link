@@ -1,0 +1,42 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v4
+
+  assets:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@v16
+      - uses: DeterminateSystems/magic-nix-cache-action@v8
+      - name: Build
+        run: |
+          mkdir dist
+          cp "$(nix build .#cxa-link-aarch64 --print-out-paths)/bin/cxa-link" dist/cxa-link-aarch64
+          cp "$(nix build .#cxa-link-armv7 --print-out-paths)/bin/cxa-link" dist/cxa-link-armv7
+          cp "$(nix build .#cxa-link-tcz --print-out-paths)" dist/cxa-link-aarch64.tcz
+          (cd dist && md5sum cxa-link-aarch64.tcz > cxa-link-aarch64.tcz.md5.txt)
+          (cd custom_components/cxa_link && zip -r ../../dist/cxa_link.zip .)
+          cp contrib/systemd/cxa-link.service contrib/systemd/cxa-link.default dist/
+          (cd dist && sha256sum cxa-link-* cxa_link.zip > SHA256SUMS)
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.release-please.outputs.tag }}" dist/* --clobber
