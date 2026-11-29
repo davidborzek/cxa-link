@@ -16,12 +16,30 @@ cxa-link [OPTIONS] --device <DEVICE> <COMMAND>
 
 | Command | |
 |---|---|
-| `serve [--port <PORT>]` | run the daemon, HTTP on port `9696` by default |
+| `serve [--port <PORT>] [--no-mdns]` | run the daemon, HTTP on port `9696` by default |
 | `state` | print the live state as JSON and exit |
 | `run <ACTION> [DATA]` | run one action (below) and exit |
 | `raw <CODE>` | send one RC5 code (needs `--pin`), for experiments |
 
 The daemon logs to stderr with a UTC timestamp per line.
+
+## Discovery
+
+`serve` announces the daemon over mDNS as `_cxa-link._tcp` on every
+non-loopback interface, with these TXT entries:
+
+| Key | Value |
+|---|---|
+| `version` | cxa-link version |
+| `model` | the `--model` it runs with |
+| `auth` | `1` when `CXA_LINK_TOKEN` is set, else `0` |
+
+Home Assistant uses this to offer the integration without typing an address.
+`--no-mdns` turns the announcement off; the API works the same either way.
+
+```sh
+avahi-browse -rt _cxa-link._tcp
+```
 
 ## Actions
 

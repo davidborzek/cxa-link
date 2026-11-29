@@ -99,9 +99,11 @@ More on the systemd setup: [contrib/systemd](contrib/systemd/).
 1. Click the button above (or in HACS: *⋮ → Custom repositories*, add
    `https://github.com/davidborzek/cxa-link`, type *Integration*).
 2. Download **CXA Link** and restart Home Assistant.
-3. [![Add the CXA Link integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=cxa_link)
-   and enter the Pi's address (port `9696`) and how many volume steps one
-   button press should send (start with 1).
+3. The daemon announces itself on the network: Home Assistant shows
+   *Discovered: CXA Link* under *Settings → Devices & services*. Click
+   *Add*. If it doesn't show up (other subnet, mDNS blocked),
+   [![add it by hand](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=cxa_link)
+   with the Pi's address and port `9696`.
 
 Your amp shows up as a media player.
 

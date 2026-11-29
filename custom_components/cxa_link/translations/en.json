@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "CXA Link ({host})",
     "step": {
       "user": {
         "title": "Connect to cxa-link",
@@ -23,6 +24,18 @@
         "data": {
           "api_token": "API token"
         }
+      },
+      "zeroconf_confirm": {
+        "title": "CXA Link found",
+        "description": "A cxa-link daemon for a Cambridge Audio {model} was found on {host}. Add it?",
+        "data": {
+          "volume_repeat": "Volume steps per button press",
+          "api_token": "API token"
+        },
+        "data_description": {
+          "volume_repeat": "How many RC5 volume steps one press of volume up/down sends. Start with 1.",
+          "api_token": "The daemon requires its CXA_LINK_TOKEN."
+        }
       }
     },
     "error": {
@@ -31,7 +44,8 @@
     },
     "abort": {
       "already_configured": "This CXA Link daemon is already configured",
-      "reauth_successful": "The new token works."
+      "reauth_successful": "The new token works.",
+      "cannot_connect": "Failed to connect to the daemon. Check that cxa-link is running and the host and port are right."
     }
   },
   "entity": {

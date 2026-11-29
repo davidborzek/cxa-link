@@ -11,6 +11,7 @@ libc = "0.2"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+mdns-sd = { version = "0.22.0", default-features = false }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
