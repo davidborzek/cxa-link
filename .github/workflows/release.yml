@@ -16,26 +16,39 @@ jobs:
       tag: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@v5
 
   assets:
     needs: release-please
     if: needs.release-please.outputs.created == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: DeterminateSystems/nix-installer-action@v16
-      - uses: DeterminateSystems/magic-nix-cache-action@v8
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl, armv7-unknown-linux-musleabihf
       - name: Build
         run: |
+          sudo apt-get install -y --no-install-recommends squashfs-tools
           mkdir dist
-          cp "$(nix build .#cxa-link-aarch64 --print-out-paths)/bin/cxa-link" dist/cxa-link-aarch64
-          cp "$(nix build .#cxa-link-armv7 --print-out-paths)/bin/cxa-link" dist/cxa-link-armv7
-          cp "$(nix build .#cxa-link-tcz --print-out-paths)" dist/cxa-link-aarch64.tcz
+          for t in aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf; do
+            cargo build --release --locked --target "$t"
+          done
+          cp target/aarch64-unknown-linux-musl/release/cxa-link dist/cxa-link-aarch64
+          cp target/armv7-unknown-linux-musleabihf/release/cxa-link dist/cxa-link-armv7
+          file dist/cxa-link-aarch64 dist/cxa-link-armv7
+          test "$(file dist/cxa-link-aarch64 dist/cxa-link-armv7 | grep -c 'statically linked')" = 2
+
+          # mestro / piCore extension: /usr/bin + init script, overlaid onto /
+          mkdir -p tcz/usr/bin tcz/etc/init.d
+          install -m 755 dist/cxa-link-aarch64 tcz/usr/bin/cxa-link
+          install -m 755 contrib/mestro/S99cxa-link tcz/etc/init.d/S99cxa-link
+          mksquashfs tcz dist/cxa-link-aarch64.tcz -comp xz -all-root -noappend -no-progress
           (cd dist && md5sum cxa-link-aarch64.tcz > cxa-link-aarch64.tcz.md5.txt)
+
           (cd custom_components/cxa_link && zip -r ../../dist/cxa_link.zip .)
           cp contrib/systemd/cxa-link.service contrib/systemd/cxa-link.default dist/
-          (cd dist && sha256sum cxa-link-* cxa_link.zip > SHA256SUMS)
+          (cd dist && sha256sum cxa-link-aarch64 cxa-link-armv7 cxa-link-aarch64.tcz cxa_link.zip > SHA256SUMS)
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}

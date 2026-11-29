@@ -12,7 +12,7 @@ jobs:
   rust:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -24,7 +24,7 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/ruff-action@v3
         with:
           src: custom_components
@@ -33,7 +33,7 @@ jobs:
   hassfest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
@@ -45,11 +45,30 @@ jobs:
           # not in home-assistant/brands; ships its own brand/ images
           ignore: brands
 
-  # the release artefacts (static binaries, mestro .tcz) come from the flake
+  # the release binaries: static musl builds, linked by rust-lld (.cargo/config.toml)
   package:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [aarch64-unknown-linux-musl, armv7-unknown-linux-musleabihf]
     steps:
-      - uses: actions/checkout@v4
-      - uses: DeterminateSystems/nix-installer-action@v16
-      - uses: DeterminateSystems/magic-nix-cache-action@v8
-      - run: nix build .#cxa-link-aarch64 .#cxa-link-armv7 .#cxa-link-tcz
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Statically linked
+        run: |
+          file target/${{ matrix.target }}/release/cxa-link
+          file target/${{ matrix.target }}/release/cxa-link | grep -q "statically linked"
+
+  # one required check for the matrix
+  package-ok:
+    if: always()
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.package.result }}" = success
