@@ -10,7 +10,7 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      version = "0.1.0"; # x-release-please-version
+      version = "0.2.0"; # x-release-please-version
 
       # Statically linked (musl), so one binary runs on any Linux on the Pi:
       # Raspberry Pi OS, DietPi, NixOS, piCore. Cross-built from x86_64.
