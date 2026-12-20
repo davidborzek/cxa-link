@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/davidborzek/cxa-link/compare/v0.2.0...v0.2.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** update rust crate mdns-sd to 0.23.0 ([#22](https://github.com/davidborzek/cxa-link/issues/22)) ([fd459a5](https://github.com/davidborzek/cxa-link/commit/fd459a504a1f51da5cc1cdc18c1ac6c106ffaac7))
+
 ## [0.2.0](https://github.com/davidborzek/cxa-link/compare/v0.1.0...v0.2.0) (2026-11-29)
 
 
