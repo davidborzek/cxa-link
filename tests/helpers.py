@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from homeassistant.const import CONF_API_TOKEN, CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.cxa_link.const import CONF_VOLUME_REPEAT, DOMAIN
 
