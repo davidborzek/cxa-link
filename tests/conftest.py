@@ -11,8 +11,6 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-pytest_plugins = ["pytest_homeassistant_custom_component"]
-
 SOURCES = ["a1", "a2", "a3", "a4", "d1", "d2", "d3", "mp3", "bluetooth", "usb"]
 
 
@@ -94,11 +92,6 @@ class FakeDaemon:
         app.router.add_get("/events", self.handle_events)
         app.router.add_get("/", self.handle_cmd)
         return app
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Load custom_components/ in every test."""
 
 
 @pytest.fixture
